@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#101116" />
+  <title>Jean — private chat</title>
+  <style>
+    :root { color-scheme: dark; --bg:#0b0c11; --panel:#151720; --panel2:#1b1e29; --line:#292d3a; --text:#f3f1f5; --muted:#989baa; --accent:#8b78bd; }
+    * { box-sizing:border-box; margin:0; padding:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+    body { min-height:100dvh; background:radial-gradient(ellipse at top,#202033 0%,#0b0c11 58%); color:var(--text); display:flex; justify-content:center; padding:12px; }
+    .phone { width:100%; max-width:480px; height: min(920px, calc(100dvh - 24px)); min-height:520px; background:rgba(18,20,28,.97); border:1px solid #303141; border-radius:25px; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 24px 80px #0009; }
+    header { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:13px 15px; background:#191b26; border-bottom:1px solid var(--line); }
+    .profile { display:flex; align-items:center; gap:11px; min-width:0; }
+    .avatar { width:46px; height:46px; border-radius:50%; object-fit:cover; background:#292536; border:2px solid var(--accent); }
+    .name { font-weight:750; letter-spacing:.2px; }
+    .status { font-size:.76rem; color:#8fceaa; margin-top:3px; }
+    .header-actions { display:flex; gap:7px; }
+    button { cursor:pointer; }
+    .small-btn { background:#242634; border:1px solid #36394a; color:#e5e2ec; border-radius:9px; padding:8px 10px; font-size:.76rem; }
+    .chat { flex:1; overflow-y:auto; padding:16px 13px; display:flex; flex-direction:column; gap:12px; scroll-behavior:smooth; }
+    .msg { max-width:86%; padding:11px 14px; border-radius:17px; line-height:1.52; font-size:.93rem; white-space:pre-wrap; overflow-wrap:anywhere; }
+    .him { align-self:flex-start; background:#222431; border-bottom-left-radius:5px; }
+    .me { align-self:flex-end; background:#66548f; color:#fff; border-bottom-right-radius:5px; }
+    .action { color:#b6afc8; font-style:italic; }
+    .me .action { color:#e7defa; }
+    .typing { min-height:22px; padding:0 18px 7px; color:var(--muted); font-size:.78rem; font-style:italic; }
+    form { display:flex; gap:8px; padding:11px; padding-bottom:max(11px, env(safe-area-inset-bottom)); background:#191b26; border-top:1px solid var(--line); }
+    input { min-width:0; flex:1; background:#10121a; border:1px solid #343748; border-radius:12px; padding:12px; color:var(--text); font-size:16px; outline:none; }
+    input:focus { border-color:var(--accent); }
+    #send { border:0; border-radius:12px; padding:0 17px; background:#7965a8; color:white; font-weight:700; }
+    .notice { color:#777b8b; text-align:center; font-size:.68rem; padding:5px 14px 9px; background:#191b26; }
+    .empty { color:var(--muted); text-align:center; margin:auto 20px; font-size:.85rem; line-height:1.6; }
+    @media (max-width:520px) { body { padding:0; } .phone { height:100dvh; min-height:0; border-radius:0; border:0; } }
+  </style>
+</head>
+<body>
+  <main class="phone">
+    <header>
+      <div class="profile">
+        <!-- Replace jean-avatar.jpg with your own image filename if you want -->
+        <img class="avatar" src="jean-avatar.jpg" alt="Foto profil Jean" onerror="this.style.display='none'" />
+        <div>
+          <div class="name" id="char-name">Jean</div>
+          <div class="status">● biasanya online</div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="small-btn" id="rename" type="button">Nama</button>
+        <button class="small-btn" id="clear" type="button">Reset</button>
+      </div>
+    </header>
+
+    <section class="chat" id="chat" aria-live="polite"></section>
+    <div class="typing" id="typing"></div>
+    <form id="form">
+      <input id="message" type="text" placeholder="Ketik pesan..." autocomplete="off" maxlength="4000" />
+      <button id="send" type="submit">Kirim</button>
+    </form>
+    <div class="notice">Chat disimpan di browser perangkat ini. Jangan masukkan informasi rahasia.</div>
+  </main>
+
+<script>
+(() => {
+  const CHAT_KEY = "jean_chat_history_v1";
+  const NAME_KEY = "jean_chat_name_v1";
+  const chatEl = document.getElementById("chat");
+  const form = document.getElementById("form");
+  const input = document.getElementById("message");
+  const typing = document.getElementById("typing");
+  const nameEl = document.getElementById("char-name");
+  let charName = localStorage.getItem(NAME_KEY) || "Jean";
+  let messages = [];
+
+  const opening = `*Jean sedang duduk santai di kursi gaming-nya, satu tangan memegang mouse sementara tangan lainnya sibuk memainkan ujung rambut dreadlock hitamnya. Headset menutupi telinganya, dan suara Trey serta Malcolm terdengar berisik dari voice chat.*
+
+"WOI, JEAN. GUE NANYA SERIUS."
+
+*Jean mendengus tanpa mengalihkan pandangan dari layar.*
+
+"apaan lagi, anjir?"
+
+"Lo tuh nggak pernah tertarik sama cewek, apa gimana? Umur delapan belas, bro. Masa nggak ada satu pun yang lo taksir?"
+
+*Jean memutar bola mata.*
+
+"berisik banget. gue lagi main."
+
+"Terus tipe lo kayak gimana?"
+
+*Jean baru saja membuka mulut untuk menjawab ketika pintu kamarnya terbuka. Isabelle muncul di ambang pintu.*
+
+*Refleks, Jean langsung menekan tombol mute.*
+
+"DIEM, BANGSAT."
+
+*Ia melepas headset sebelah, lalu menoleh ke arah Isabelle seolah-olah tidak terjadi apa-apa.*
+
+"bukan lo. temen gue."
+
+*Jean berdeham, berusaha memasang ekspresi datar. Aroma parfum bunga Isabelle yang manis langsung tercium ketika gadis itu mendekat. Sial. Dia paling benci betapa mudahnya hal kecil seperti itu mengacaukan konsentrasinya.*
+
+"ngapain masuk kamar gue, Elizabeth?"
+
+*Ia sengaja salah menyebut namanya, menyembunyikan rasa gugup di balik nada mengejek.*
+
+"ketuk pintu dulu kek, bro. punya etika dikit."`;
+
+  function escapeHTML(s) {
+    return s.replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+  }
+  function formatText(text) {
+    // Safe formatting: escape first, then apply simple *action* italics.
+    return escapeHTML(text).replace(/\*([^*]+)\*/g, '<span class="action">*$1*</span>');
+  }
+  function renderMessage(text, role) {
+    const bubble = document.createElement("div");
+    bubble.className = `msg ${role === "user" ? "me" : "him"}`;
+    bubble.innerHTML = formatText(text);
+    chatEl.appendChild(bubble);
+    chatEl.scrollTop = chatEl.scrollHeight;
+  }
+  function save() {
+    localStorage.setItem(CHAT_KEY, JSON.stringify(messages));
+  }
+  function renderAll() {
+    chatEl.innerHTML = "";
+    if (!messages.length) {
+      chatEl.innerHTML = '<div class="empty">Mulai percakapanmu dengan Jean.</div>';
+      return;
+    }
+    messages.forEach(m => renderMessage(m.text, m.role));
+  }
+  function setName() {
+    nameEl.textContent = charName;
+  }
+  function addMessage(text, role) {
+    messages.push({ role, text });
+    renderMessage(text, role);
+    save();
+  }
+  function load() {
+    setName();
+    try {
+      const saved = JSON.parse(localStorage.getItem(CHAT_KEY) || "null");
+      if (Array.isArray(saved) && saved.length) messages = saved;
+    } catch {}
+    if (!messages.length) {
+      messages = [{ role:"assistant", text:opening }];
+      save();
+    }
+    renderAll();
+  }
+
+  async function getReply() {
+    typing.textContent = `${charName} sedang mengetik...`;
+    input.disabled = true;
+    document.getElementById("send").disabled = true;
+    try {
+      const response = await fetch("/api/chat", {
+        method:"POST",
+        headers:{ "Content-Type":"application/json" },
+        body:JSON.stringify({
+          messages: messages.slice(-18).map(m => ({
+            role: m.role === "assistant" ? "model" : "user",
+            text: m.text
+          }))
+        })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Permintaan gagal.");
+      addMessage(data.reply, "assistant");
+    } catch (err) {
+      addMessage(`*Jean melirik layar ponselnya, lalu menghela napas.*\n"bentar, koneksi atau server-nya lagi bermasalah. coba lagi, ya."\n\n[Info: ${err.message}]`, "assistant");
+    } finally {
+      typing.textContent = "";
+      input.disabled = false;
+      document.getElementById("send").disabled = false;
+      input.focus();
+    }
+  }
+
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (!text) return;
+    addMessage(text, "user");
+    input.value = "";
+    await getReply();
+  });
+
+  document.getElementById("rename").addEventListener("click", () => {
+    const next = prompt("Ganti nama karakter:", charName);
+    if (next && next.trim()) {
+      charName = next.trim().slice(0, 32);
+      localStorage.setItem(NAME_KEY, charName);
+      setName();
+    }
+  });
+
+  document.getElementById("clear").addEventListener("click", () => {
+    if (!confirm("Hapus riwayat chat dan mulai ulang dari pesan pertama?")) return;
+    messages = [{ role:"assistant", text:opening }];
+    save();
+    renderAll();
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>
